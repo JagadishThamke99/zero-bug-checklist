@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Zero-Bug Deployment Checklist</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#10b981;--muted:#94a3b8;--danger:#ef4444}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{background:linear-gradient(180deg,#071022 0%, #07162a 100%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:24px}
+    .app{width:100%;max-width:980px}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{margin:0;font-size:20px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);padding:18px;border-radius:12px;box-shadow:0 6px 30px rgba(2,6,23,0.6)}
+    .cols{display:grid;grid-template-columns:1fr 320px;gap:16px}
+    ul.checklist{list-style:none;padding:0;margin:0;max-height:64vh;overflow:auto}
+    li.item{display:flex;align-items:flex-start;gap:12px;padding:10px;border-bottom:1px dashed rgba(255,255,255,0.02)}
+    li.item:last-child{border-bottom:none}
+    .meta{font-size:12px;color:var(--muted)}
+    input[type=checkbox]{width:18px;height:18px}
+    .tag{font-size:11px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.03);color:var(--muted)}
+    .controls{display:flex;flex-direction:column;gap:10px}
+    .btn{display:inline-block;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#06b6d4);color:#042018;border:none}
+    .progress{height:12px;background:rgba(255,255,255,0.03);border-radius:8px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#06b6d4);width:0%}
+    .warning{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.15);color:#ffd6d6;padding:10px;border-radius:8px}
+    .small{font-size:13px;color:var(--muted)}
+    footer{margin-top:12px;text-align:right;font-size:13px;color:var(--muted)}
+    .flex{display:flex;gap:8px}
+    .danger{color:var(--danger);font-weight:600}
+    .row{display:flex;align-items:center;gap:8px}
+    textarea{width:100%;height:140px;background:transparent;border:1px dashed rgba(255,255,255,0.04);padding:8px;color:inherit;border-radius:8px}
+    @media(max-width:880px){.cols{grid-template-columns:1fr;}.card{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden><rect x="2" y="2" width="20" height="20" rx="5" fill="#061022" stroke="#083045"/></svg>
+      <div>
+        <h1>Zero-Bug Deployment Checklist</h1>
+        <div class="small">Quick single-file HTML — open in any browser. Progress saved locally.</div>
+      </div>
+    </header>
+
+    <div class="cols">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="small">Checklist items</div>
+          <div class="small">Critical steps are <span class="danger">red</span></div>
+        </div>
+
+        <ul id="checklist" class="checklist" aria-live="polite"></ul>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-top:12px">
+          <div class="progress" style="flex:1"><i id="bar"></i></div>
+          <div id="percent" class="small">0%</div>
+        </div>
+
+        <div style="margin-top:12px" class="row">
+          <button id="addTmp" class="btn">+ Add temporary note</button>
+          <button id="export" class="btn">Export JSON</button>
+          <button id="importBtn" class="btn">Import JSON</button>
+        </div>
+
+        <div style="margin-top:12px" class="small">Notes / version log</div>
+        <textarea id="log" placeholder="Write release notes or checklist-specific notes here..."></textarea>
+
+      </div>
+
+      <aside class="card">
+        <div class="controls">
+          <div><strong>Summary</strong></div>
+          <div class="small">Total items: <span id="total">0</span></div>
+          <div class="small">Done: <span id="done">0</span></div>
+          <div class="small">Critical unchecked: <span id="criticalUnchecked">0</span></div>
+
+          <div style="margin-top:8px"><strong>Actions</strong></div>
+          <div class="flex">
+            <button id="saveBtn" class="btn">Save progress</button>
+            <button id="resetBtn" class="btn">Reset</button>
+          </div>
+
+          <div style="margin-top:8px" class="flex">
+            <button id="launchBtn" class="btn primary">Run "Launch" check</button>
+            <button id="downloadBtn" class="btn">Download HTML</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <div><strong>Warnings</strong></div>
+            <div id="warnings" style="margin-top:8px"></div>
+          </div>
+
+          <div style="margin-top:12px"><strong>Quick tips</strong>
+            <div class="small" style="margin-top:6px">Use the export/import buttons to share checklist with teammates. The Launch check will block if any critical step is unchecked.</div>
+          </div>
+
+        </div>
+      </aside>
+    </div>
+
+    <footer class="small">Tip: open this file locally or host it on GitHub Pages if you want it available online.</footer>
+  </div>
+
+  <input id="importFile" type="file" accept="application/json" style="display:none" />
+
+  <script>
+  // Predefined checklist items (based on your Zero-Bug list). Each item: {id,title,desc,critical}
+  const DEFAULT = [
+    {id:1,title:'Clear feature list written down',desc:'Document the exact features to implement.',critical:true},
+    {id:2,title:'Tech stack chosen',desc:'Frontend, backend, database, hosting decided.',critical:true},
+    {id:3,title:'UI mockups ready',desc:'Wireframes or mockups for main screens.',critical:false},
+    {id:4,title:'GitHub repo created',desc:'Repo connected to local development.',critical:true},
+    {id:5,title:'Feature-by-feature development',desc:'Implement and test features incrementally.',critical:false},
+    {id:6,title:'Manual testing for each feature',desc:'Click-through tests after each feature.',critical:true},
+    {id:7,title:'Unit tests written',desc:'Automated tests for core functions.',critical:false},
+    {id:8,title:'Integration tests',desc:'Make sure modules work together.',critical:false},
+    {id:9,title:'Cross-browser/device testing',desc:'Test on multiple browsers and mobile sizes.',critical:true},
+    {id:10,title:'Performance tests (API < 2s)',desc:'Make sure response times are acceptable.',critical:false},
+    {id:11,title:'Console logs cleared of warnings',desc:'Fix all console warnings/errors.',critical:true},
+    {id:12,title:'Database migrations tested on staging',desc:'Run DB migrations in a safe staging env.',critical:true},
+    {id:13,title:'Error tracking configured (Sentry)',desc:'Install and configure error tracking.',critical:false},
+    {id:14,title:'Monitoring ready (logs/metrics)',desc:'Set up monitoring dashboards & alerts.',critical:false},
+    {id:15,title:'Backup taken before go-live',desc:'Ensure DB backups exist.',critical:true},
+    {id:16,title:'Secrets are not hard-coded',desc:'Use environment variables for sensitive data.',critical:true},
+    {id:17,title:'Build completes with zero warnings',desc:'CI/CD build artifacts clean.',critical:true},
+    {id:18,title:'Live URL smoke-tested',desc:'Verify app works after deployment.',critical:true},
+    {id:19,title:'Error alerting monitored daily',desc:'Have a person/team watching alerts.',critical:false},
+    {id:20,title:'Hotfix plan ready',desc:'A simple process to patch urgent issues.',critical:false}
+  ];
+
+  const STORAGE_KEY = 'zero_bug_checklist_v1';
+
+  // State
+  let items = [];
+
+  function $(s){return document.querySelector(s)}
+  const checklistEl = $('#checklist');
+  const bar = $('#bar');
+  const percent = $('#percent');
+  const totalEl = $('#total');
+  const doneEl = $('#done');
+  const critEl = $('#criticalUnchecked');
+  const warningsEl = $('#warnings');
+  const logEl = $('#log');
+
+  function load(){
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      try{items = JSON.parse(raw);}catch(e){items = DEFAULT.slice();}
+    } else items = DEFAULT.slice();
+    if(!items.length) items = DEFAULT.slice();
+    render();
+    const savedNote = localStorage.getItem(STORAGE_KEY+'_notes');
+    if(savedNote) logEl.value = savedNote;
+  }
+
+  function save(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(STORAGE_KEY+'_notes', logEl.value||'');
+    flash('Progress saved locally');
+  }
+
+  function reset(){
+    if(!confirm('Reset checklist to defaults?')) return;
+    items = DEFAULT.slice();
+    localStorage.removeItem(STORAGE_KEY);
+    render();
+  }
+
+  function render(){
+    checklistEl.innerHTML = '';
+    items.forEach(it=>{
+      const li = document.createElement('li'); li.className='item';
+      const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!it.checked; cb.dataset.id=it.id;
+      cb.addEventListener('change',onToggle);
+      const wrap = document.createElement('div'); wrap.style.flex='1';
+      const title = document.createElement('div'); title.innerHTML = it.title + (it.critical? ' <span class="tag danger">CRITICAL</span>':'');
+      const desc = document.createElement('div'); desc.className='meta'; desc.textContent = it.desc || '';
+      wrap.appendChild(title); wrap.appendChild(desc);
+      li.appendChild(cb); li.appendChild(wrap);
+      const actions = document.createElement('div');
+      const del = document.createElement('button'); del.className='btn'; del.textContent='⋮'; del.title='Edit / remove';
+      del.addEventListener('click',()=>editItem(it.id));
+      actions.appendChild(del);
+      li.appendChild(actions);
+      checklistEl.appendChild(li);
+    });
+    updateSummary();
+  }
+
+  function onToggle(e){
+    const id = +e.target.dataset.id; const it = items.find(x=>x.id===id); if(!it) return; it.checked = e.target.checked; updateSummary();
+  }
+
+  function updateSummary(){
+    const total = items.length; const done = items.filter(i=>i.checked).length;
+    const criticalUnchecked = items.filter(i=>i.critical && !i.checked).length;
+    totalEl.textContent = total; doneEl.textContent = done; critEl.textContent = criticalUnchecked;
+    const pct = Math.round((done/total)*100);
+    bar.style.width = pct+'%'; percent.textContent = pct+'%';
+    warningsEl.innerHTML = '';
+    if(criticalUnchecked>0){
+      const w = document.createElement('div'); w.className='warning'; w.textContent = criticalUnchecked + ' critical step(s) unchecked — these must be done before launch.'; warningsEl.appendChild(w);
+    }
+  }
+
+  function flash(msg){
+    const el = document.createElement('div'); el.className='warning'; el.style.position='fixed'; el.style.left='50%'; el.style.transform='translateX(-50%)'; el.style.bottom='18px'; el.style.zIndex=9999; el.textContent=msg;
+    document.body.appendChild(el); setTimeout(()=>el.remove(),2200);
+  }
+
+  function editItem(id){
+    const it = items.find(x=>x.id===id);
+    if(!it) return;
+    const newTitle = prompt('Edit title', it.title); if(newTitle===null) return;
+    it.title = newTitle.trim() || it.title;
+    const newDesc = prompt('Edit description', it.desc||''); if(newDesc!==null) it.desc = newDesc;
+    const critical = confirm('Mark as CRITICAL? OK = yes, Cancel = no'); it.critical = critical;
+    render();
+  }
+
+  // Add a temporary note (non-critical)
+  $('#addTmp').addEventListener('click', ()=>{
+    const t = prompt('Temporary checklist title (will be saved locally)'); if(!t) return;
+    const id = Date.now(); items.push({id,title:t,desc:'(temporary)',critical:false,checked:false}); render();
+  });
+
+  // Export/import
+  $('#export').addEventListener('click', ()=>{
+    const data = {items,notes:logEl.value||'', exportedAt:new Date().toISOString()};
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='zero-bug-checklist.json'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  $('#importBtn').addEventListener('click', ()=>$('#importFile').click());
+  $('#importFile').addEventListener('change', (e)=>{
+    const f = e.target.files[0]; if(!f) return; const reader = new FileReader();
+    reader.onload = ()=>{
+      try{ const parsed = JSON.parse(reader.result); if(parsed.items) items = parsed.items; if(parsed.notes) logEl.value = parsed.notes; save(); render(); flash('Imported checklist'); }
+      catch(err){alert('Failed to import: '+err.message)}
+    }; reader.readAsText(f);
+  });
+
+  // Save and reset
+  $('#saveBtn').addEventListener('click', save);
+  $('#resetBtn').addEventListener('click', reset);
+
+  // Launch check
+  $('#launchBtn').addEventListener('click', ()=>{
+    const criticalUnchecked = items.filter(i=>i.critical && !i.checked);
+    if(criticalUnchecked.length>0){
+      const names = criticalUnchecked.map(x=>'- '+x.title).join('\n');
+      alert('Cannot launch — the following CRITICAL steps are unchecked:\n\n'+names+'\n\nMark them done before proceeding.');
+      return;
+    }
+    // If all critical passed
+    const confirmMsg = 'All critical steps are checked.\nAre you ready to proceed with launch?';
+    if(confirm(confirmMsg)){
+      flash('Launch checks passed — proceed with deployment');
+    }
+  });
+
+  // Download HTML self (simple)
+  $('#downloadBtn').addEventListener('click', ()=>{
+    const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html],{type:'text/html'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='zero-bug-checklist.html'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  // Autosave notes on change
+  logEl.addEventListener('input', ()=>{ localStorage.setItem(STORAGE_KEY+'_notes', logEl.value||''); });
+
+  // Export the checklist JSON quickly
+  $('#checklist').addEventListener('keydown', (e)=>{ if(e.key==='S' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); save(); } });
+
+  // initial load
+  load();
+  // save on unload
+  window.addEventListener('beforeunload', save);
+  </script>
+</body>
+</html>
